@@ -42,6 +42,7 @@ model Organization {
   notificationTpls    NotificationTemplate[]
   documents           Document[]
   inventoryItems      InventoryItem[]
+  suppliers           Supplier[]
   @@index([tenantId])
 }
 
@@ -1303,6 +1304,7 @@ model Warehouse {
   name      String
   movements StockMovement[]
   balances  WarehouseInventoryBalance[]
+  purchaseReceipts PurchaseReceipt[]
 
   @@unique([branchId, code])
 }
@@ -1321,6 +1323,7 @@ model InventoryItem {
   quantity       Int             @default(0)
   movements      StockMovement[]
   balances       WarehouseInventoryBalance[]
+  purchaseOrderLines PurchaseOrderLine[]
 
   @@unique([organizationId, sku])
 }
@@ -1358,35 +1361,74 @@ model WarehouseInventoryBalance {
 
 
 model Supplier {
-  id      String          @id @default(cuid())
-  code    String          @unique
-  nameEn  String
-  nameAr  String
-  email   String          @default("")
-  phone   String          @default("")
-  orders  PurchaseOrder[]
+  id             String          @id @default(cuid())
+  organizationId String?
+  organization   Organization?   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  code           String
+  nameEn         String
+  nameAr         String
+  email          String          @default("")
+  phone          String          @default("")
+  orders         PurchaseOrder[]
+
+  @@unique([organizationId, code])
 }
 
 model PurchaseOrder {
-  id          String            @id @default(cuid())
-  poNo        String            @unique
+  id          String              @id @default(cuid())
+  poNo        String              @unique
   branchId    String
-  branch      Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch      Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
   supplierId  String
-  supplier    Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  supplier    Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   category    String
-  totalAmount Decimal           @db.Decimal(14, 2)
-  status      String            @default("draft")
-  requestedAt DateTime          @default(now())
+  totalAmount Decimal             @db.Decimal(14, 2)
+  status      String              @default("draft")
+  requestedAt DateTime            @default(now())
+  lines       PurchaseOrderLine[]
   receipts    PurchaseReceipt[]
 }
 
+model PurchaseOrderLine {
+  id               String         @id @default(cuid())
+  orderId          String
+  order            PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemId           String
+  item             InventoryItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  quantity         Int
+  receivedQuantity Int            @default(0)
+  unitCost         Decimal        @db.Decimal(14, 2)
+  receiptLines     PurchaseReceiptLine[]
+
+  @@unique([orderId, itemId])
+  @@index([itemId])
+}
+
 model PurchaseReceipt {
-  id         String        @id @default(cuid())
-  orderId    String
-  order      PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  receivedAt DateTime      @default(now())
-  notes      String        @default("")
+  id             String                @id @default(cuid())
+  orderId        String
+  order          PurchaseOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  warehouseId    String?
+  warehouse      Warehouse?            @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  idempotencyKey String?               @unique
+  receivedAt     DateTime              @default(now())
+  notes          String                @default("")
+  lines          PurchaseReceiptLine[]
+
+  @@index([orderId, receivedAt])
+}
+
+model PurchaseReceiptLine {
+  id          String            @id @default(cuid())
+  receiptId   String
+  receipt     PurchaseReceipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  orderLineId String
+  orderLine   PurchaseOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+  quantity    Int
+  unitCost    Decimal           @db.Decimal(14, 2)
+
+  @@unique([receiptId, orderLineId])
+  @@index([orderLineId])
 }
 
 model Facility {
