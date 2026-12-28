@@ -252,7 +252,7 @@ export class InventoryController {
       if (existing) {
         const same = existing.warehouseId === body.warehouseId && existing.itemId === body.itemId &&
           existing.kind === body.kind && existing.quantity === body.quantity && existing.reference === reference &&
-          Number(existing.unitCost ?? 0) === Number(body.unitCost ?? 0);
+          (body.unitCost === undefined || Number(existing.unitCost ?? 0) === Number(body.unitCost));
         if (!same) throw new ConflictException('idempotencyKey was already used for a different movement.');
         return { success: true, data: existing, replayed: true, correlationId: req.correlationId };
       }
@@ -300,7 +300,7 @@ export class InventoryController {
         const existing = await this.prisma.stockMovement.findUnique({ where: { idempotencyKey } });
         if (existing && existing.warehouseId === body.warehouseId && existing.itemId === body.itemId &&
             existing.kind === body.kind && existing.quantity === body.quantity && existing.reference === reference &&
-            Number(existing.unitCost ?? 0) === Number(body.unitCost ?? 0)) {
+            (body.unitCost === undefined || Number(existing.unitCost ?? 0) === Number(body.unitCost))) {
           return { success: true, data: existing, replayed: true, correlationId: req.correlationId };
         }
       }
