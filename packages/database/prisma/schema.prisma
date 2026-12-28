@@ -41,6 +41,7 @@ model Organization {
   sequences           Sequence[]
   notificationTpls    NotificationTemplate[]
   documents           Document[]
+  inventoryItems      InventoryItem[]
   @@index([tenantId])
 }
 
@@ -1305,17 +1306,21 @@ model Warehouse {
 }
 
 model InventoryItem {
-  id           String          @id @default(cuid())
-  sku          String          @unique
-  nameEn       String
-  nameAr       String
-  category     String
-  unit         String
-  reorderLevel Int             @default(10)
-  unitCost     Decimal         @default(0) @db.Decimal(14, 2)
-  quantity     Int             @default(0)
-  movements    StockMovement[]
-  balances     WarehouseInventoryBalance[]
+  id             String          @id @default(cuid())
+  organizationId String?
+  organization   Organization?   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  sku            String          @unique
+  nameEn         String
+  nameAr         String
+  category       String
+  unit           String
+  reorderLevel   Int             @default(10)
+  unitCost       Decimal         @default(0) @db.Decimal(14, 2)
+  quantity       Int             @default(0)
+  movements      StockMovement[]
+  balances       WarehouseInventoryBalance[]
+
+  @@index([organizationId])
 }
 
 model StockMovement {
