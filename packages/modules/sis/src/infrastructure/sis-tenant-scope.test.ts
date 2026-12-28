@@ -136,3 +136,52 @@ test('in-memory student listing fails closed when branch scope is missing', asyn
   assert.deepEqual(await repository.listStudents(), []);
   assert.equal((await repository.listStudents('all')).length, 1);
 });
+
+
+test('branch-scoped SIS list queries fail closed when scope is missing', async () => {
+  const captured: Record<string, Record<string, unknown>> = {};
+  const model = (name: string) => ({
+    findMany: async (args: { where: Record<string, unknown> }) => {
+      captured[name] = args.where;
+      return [];
+    },
+  });
+  const repository = new PrismaSisRepository({
+    counselorNote: model('counselorNotes'),
+    studentHealthProfile: model('healthProfiles'),
+    studentVaccination: model('vaccinations'),
+    clinicVisit: model('clinicVisits'),
+    studentDocument: model('documents'),
+    studentClearance: model('clearances'),
+    studentBehaviorRecord: model('behavior'),
+    studentTransfer: model('transfers'),
+  } as never);
+
+  await repository.listCounselorNotes();
+  await repository.listHealthProfiles();
+  await repository.listVaccinations();
+  await repository.listClinicVisits();
+  await repository.listStudentDocuments();
+  await repository.listClearances();
+  await repository.listBehaviorRecords();
+  await repository.listTransfers();
+
+  for (const where of Object.values(captured)) {
+    assert.deepEqual(where.branchId, { in: [] });
+  }
+});
+
+test('explicit all scope remains the only unbounded SIS list scope', async () => {
+  let query: Record<string, unknown> | undefined;
+  const repository = new PrismaSisRepository({
+    studentHealthProfile: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        query = args.where;
+        return [];
+      },
+    },
+  } as never);
+
+  await repository.listHealthProfiles('all');
+  assert.deepEqual(query, {});
+});

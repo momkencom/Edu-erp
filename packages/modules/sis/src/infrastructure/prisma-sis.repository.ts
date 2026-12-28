@@ -17,9 +17,10 @@ import type {
 export type PrismaClientLike = Record<string, any>;
 
 function buildBranchWhere(branchScope?: string | string[]): Record<string, unknown> {
+  if (branchScope === 'all') return {};
   if (Array.isArray(branchScope)) return { branchId: { in: branchScope } };
-  if (branchScope && branchScope !== 'all') return { branchId: branchScope };
-  return {};
+  if (branchScope) return { branchId: branchScope };
+  return { branchId: { in: [] } };
 }
 
 function mapPrismaStudent(row: Record<string, unknown>): Student {
@@ -215,10 +216,8 @@ export class PrismaSisRepository implements SisRepositoryPort {
   }
 
   async listBehaviorRecords(studentId?: string, branchScope?: string | string[]): Promise<StudentBehaviorRecord[]> {
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { ...buildBranchWhere(branchScope) };
     if (studentId) where.studentId = studentId;
-    if (Array.isArray(branchScope)) where.branchId = { in: branchScope };
-    else if (branchScope && branchScope !== 'all') where.branchId = branchScope;
     const rows = await this.prisma.studentBehaviorRecord.findMany({ where, orderBy: { createdAt: 'desc' } });
     return rows.map((r: Record<string, unknown>) => ({
       id: String(r.id),
@@ -328,10 +327,8 @@ export class PrismaSisRepository implements SisRepositoryPort {
   }
 
   async listStudentDocuments(studentId?: string, branchScope?: string | string[]): Promise<StudentDocumentRecord[]> {
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { ...buildBranchWhere(branchScope) };
     if (studentId) where.studentId = studentId;
-    if (Array.isArray(branchScope)) where.branchId = { in: branchScope };
-    else if (branchScope && branchScope !== 'all') where.branchId = branchScope;
     const rows = await this.prisma.studentDocument.findMany({ where, orderBy: { createdAt: 'desc' } });
     return rows.map((d: Record<string, unknown>) => ({
       id: String(d.id),
