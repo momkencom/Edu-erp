@@ -1333,6 +1333,7 @@ model StockMovement {
   item           InventoryItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
   kind           String
   quantity       Int
+  unitCost       Decimal?      @db.Decimal(14, 2)
   reference      String        @default("")
   idempotencyKey String?       @unique
   createdAt      DateTime      @default(now())

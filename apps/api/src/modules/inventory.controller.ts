@@ -251,7 +251,8 @@ export class InventoryController {
       const existing = await this.prisma.stockMovement.findUnique({ where: { idempotencyKey } });
       if (existing) {
         const same = existing.warehouseId === body.warehouseId && existing.itemId === body.itemId &&
-          existing.kind === body.kind && existing.quantity === body.quantity && existing.reference === reference;
+          existing.kind === body.kind && existing.quantity === body.quantity && existing.reference === reference &&
+          Number(existing.unitCost ?? 0) === Number(body.unitCost ?? 0);
         if (!same) throw new ConflictException('idempotencyKey was already used for a different movement.');
         return { success: true, data: existing, replayed: true, correlationId: req.correlationId };
       }
@@ -278,7 +279,7 @@ export class InventoryController {
         const created = await tx.stockMovement.create({
           data: {
             warehouseId: warehouse.id, itemId: item.id, kind: body.kind,
-            quantity: body.quantity, reference, ...(idempotencyKey ? { idempotencyKey } : {}),
+            quantity: body.quantity, unitCost: body.unitCost ?? Number(current.averageUnitCost), reference, ...(idempotencyKey ? { idempotencyKey } : {}),
           },
           include: { item: true, warehouse: true },
         });
@@ -298,7 +299,8 @@ export class InventoryController {
       if (idempotencyKey && typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
         const existing = await this.prisma.stockMovement.findUnique({ where: { idempotencyKey } });
         if (existing && existing.warehouseId === body.warehouseId && existing.itemId === body.itemId &&
-            existing.kind === body.kind && existing.quantity === body.quantity && existing.reference === reference) {
+            existing.kind === body.kind && existing.quantity === body.quantity && existing.reference === reference &&
+            Number(existing.unitCost ?? 0) === Number(body.unitCost ?? 0)) {
           return { success: true, data: existing, replayed: true, correlationId: req.correlationId };
         }
       }
@@ -382,11 +384,11 @@ export class InventoryController {
       const transferReference = reference || 'TRF-' + Date.now();
       const [outgoing, incoming] = await Promise.all([
         tx.stockMovement.create({
-          data: { warehouseId: sourceWarehouse.id, itemId: item.id, kind: 'transfer_out', quantity: body.quantity, reference: transferReference, ...(keyOut ? { idempotencyKey: keyOut } : {}) },
+          data: { warehouseId: sourceWarehouse.id, itemId: item.id, kind: 'transfer_out', quantity: body.quantity, unitCost: Number(source.averageUnitCost), reference: transferReference, ...(keyOut ? { idempotencyKey: keyOut } : {}) },
           include: { item: true, warehouse: true },
         }),
         tx.stockMovement.create({
-          data: { warehouseId: destinationWarehouse.id, itemId: item.id, kind: 'transfer_in', quantity: body.quantity, reference: transferReference, ...(keyIn ? { idempotencyKey: keyIn } : {}) },
+          data: { warehouseId: destinationWarehouse.id, itemId: item.id, kind: 'transfer_in', quantity: body.quantity, unitCost: Number(source.averageUnitCost), reference: transferReference, ...(keyIn ? { idempotencyKey: keyIn } : {}) },
           include: { item: true, warehouse: true },
         }),
       ]);
