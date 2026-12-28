@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { PrismaService } from '../infrastructure/database/prisma.service';
@@ -27,6 +27,105 @@ export class InventoryController {
       throw new BadRequestException('idempotencyKey must be a non-empty string up to 100 characters.');
     }
     return key;
+  }
+
+
+  private async tenantOrganization(req: InventoryRequest) {
+    const organization = await this.prisma.organization.findFirst({
+      where: { tenantId: req.user.tenantId },
+      select: { id: true },
+    });
+    if (!organization) throw new NotFoundException('Organization not found in the active tenant.');
+    return organization;
+  }
+
+  @Get('items')
+  @RequirePermissions('inventory.read')
+  async items(@Req() req: InventoryRequest) {
+    const organization = await this.tenantOrganization(req);
+    const data = await this.prisma.inventoryItem.findMany({
+      where: { organizationId: organization.id },
+      orderBy: { sku: 'asc' },
+    });
+    return { success: true, data, correlationId: req.correlationId };
+  }
+
+  @Post('items')
+  @RequirePermissions('inventory.create')
+  async createItem(
+    @Body() body: { sku: string; nameEn: string; nameAr: string; category: string; unit: string; reorderLevel?: number },
+    @Req() req: InventoryRequest,
+  ) {
+    if (!body.sku?.trim() || !body.nameEn?.trim() || !body.nameAr?.trim() ||
+        !body.category?.trim() || !body.unit?.trim()) {
+      throw new BadRequestException('sku, bilingual item names, category and unit are required.');
+    }
+    const reorderLevel = body.reorderLevel ?? 10;
+    if (!Number.isInteger(reorderLevel) || reorderLevel < 0) {
+      throw new BadRequestException('reorderLevel must be a non-negative integer.');
+    }
+    const organization = await this.tenantOrganization(req);
+    const item = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.inventoryItem.create({
+        data: {
+          organizationId: organization.id,
+          sku: body.sku.trim().toUpperCase(),
+          nameEn: body.nameEn.trim(),
+          nameAr: body.nameAr.trim(),
+          category: body.category.trim(),
+          unit: body.unit.trim(),
+          reorderLevel,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: req.user.sub, action: 'CREATE_INVENTORY_ITEM',
+          module: 'inventory', entityType: 'InventoryItem', entityId: created.id,
+          correlationId: req.correlationId,
+          afterJson: { sku: created.sku, nameEn: created.nameEn, nameAr: created.nameAr },
+        },
+      });
+      return created;
+    });
+    return { success: true, data: item, correlationId: req.correlationId };
+  }
+
+  @Patch('items/:id')
+  @RequirePermissions('inventory.update')
+  async updateItem(
+    @Param('id') id: string,
+    @Body() body: { nameEn?: string; nameAr?: string; category?: string; unit?: string; reorderLevel?: number },
+    @Req() req: InventoryRequest,
+  ) {
+    const organization = await this.tenantOrganization(req);
+    if (body.reorderLevel !== undefined && (!Number.isInteger(body.reorderLevel) || body.reorderLevel < 0)) {
+      throw new BadRequestException('reorderLevel must be a non-negative integer.');
+    }
+    const data = {
+      ...(body.nameEn === undefined ? {} : { nameEn: body.nameEn.trim() }),
+      ...(body.nameAr === undefined ? {} : { nameAr: body.nameAr.trim() }),
+      ...(body.category === undefined ? {} : { category: body.category.trim() }),
+      ...(body.unit === undefined ? {} : { unit: body.unit.trim() }),
+      ...(body.reorderLevel === undefined ? {} : { reorderLevel: body.reorderLevel }),
+    };
+    if (Object.keys(data).length === 0) throw new BadRequestException('At least one item field must be provided.');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.inventoryItem.updateMany({
+        where: { id, organizationId: organization.id },
+        data,
+      });
+      if (result.count !== 1) throw new NotFoundException('Inventory item not found in the active tenant.');
+      const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id } });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: req.user.sub, action: 'UPDATE_INVENTORY_ITEM',
+          module: 'inventory', entityType: 'InventoryItem', entityId: id,
+          correlationId: req.correlationId, afterJson: data,
+        },
+      });
+      return item;
+    });
+    return { success: true, data: updated, correlationId: req.correlationId };
   }
 
   @Get('warehouses')
@@ -144,7 +243,8 @@ export class InventoryController {
       select: { id: true, branchId: true },
     });
     if (!warehouse) throw new NotFoundException('Warehouse not found in the permitted branches.');
-    const item = await this.prisma.inventoryItem.findUnique({ where: { id: body.itemId }, select: { id: true } });
+    const organization = await this.tenantOrganization(req);
+    const item = await this.prisma.inventoryItem.findFirst({ where: { id: body.itemId, organizationId: organization.id }, select: { id: true } });
     if (!item) throw new NotFoundException('Inventory item not found.');
 
     if (idempotencyKey) {
@@ -227,7 +327,8 @@ export class InventoryController {
     if (warehouses.length !== 2) throw new NotFoundException('Both warehouses must be in the permitted branches.');
     const sourceWarehouse = warehouses.find((w) => w.id === body.sourceWarehouseId)!;
     const destinationWarehouse = warehouses.find((w) => w.id === body.destinationWarehouseId)!;
-    const item = await this.prisma.inventoryItem.findUnique({ where: { id: body.itemId }, select: { id: true } });
+    const organization = await this.tenantOrganization(req);
+    const item = await this.prisma.inventoryItem.findFirst({ where: { id: body.itemId, organizationId: organization.id }, select: { id: true } });
     if (!item) throw new NotFoundException('Inventory item not found.');
     const keyOut = idempotencyKey ? idempotencyKey + ':out' : undefined;
     const keyIn = idempotencyKey ? idempotencyKey + ':in' : undefined;
