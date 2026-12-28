@@ -1372,6 +1372,7 @@ model Supplier {
   orders         PurchaseOrder[]
 
   @@unique([organizationId, code])
+  @@index([organizationId])
 }
 
 model PurchaseOrder {
