@@ -25,6 +25,8 @@ test('default role grants include tenant-scoped inventory access for branch admi
   const accountantPermissions = accountant?.permissions as Record<string, readonly string[]> | undefined;
   assert.deepEqual(branchAdminPermissions?.inventory, ['view', 'create', 'update', 'approve', 'export']);
   assert.deepEqual(accountantPermissions?.inventory, ['view', 'approve', 'export']);
+  assert.deepEqual(branchAdminPermissions?.procurement, ['view', 'create', 'update', 'approve', 'export']);
+  assert.deepEqual(accountantPermissions?.procurement, ['view', 'create', 'approve', 'export']);
 });
 
 test('sequence mask formatting and atomic yearly/monthly allocation', () => {
