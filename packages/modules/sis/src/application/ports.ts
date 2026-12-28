@@ -17,7 +17,7 @@ export interface SisRepositoryPort {
   createGuardian(input: Omit<Guardian, 'id'>, tenantId: string): Promise<Guardian>;
   updateGuardian(id: string, patch: Partial<Omit<Guardian, 'id'>>, tenantId: string): Promise<Guardian>;
   linkStudentGuardian(studentId: string, link: LinkedGuardian, tenantId: string): Promise<Student>;
-  unlinkStudentGuardian(studentId: string, guardianId: string): Promise<Student>;
+  unlinkStudentGuardian(studentId: string, guardianId: string, tenantId: string): Promise<Student>;
 
   listBehaviorRecords(studentId?: string, branchScope?: string | string[]): Promise<StudentBehaviorRecord[]>;
   createBehaviorRecord(input: Omit<StudentBehaviorRecord, 'id'>): Promise<StudentBehaviorRecord>;

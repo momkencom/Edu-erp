@@ -90,7 +90,7 @@ export class InMemorySisRepository implements SisRepositoryPort {
     return updated;
   }
 
-  async unlinkStudentGuardian(studentId: string, guardianId: string): Promise<Student> {
+  async unlinkStudentGuardian(studentId: string, guardianId: string, _tenantId: string): Promise<Student> {
     const idx = this.db.students.findIndex((s) => s.id === studentId);
     if (idx === -1) throw new Error('Student not found.');
     const current = this.db.students[idx];

@@ -199,7 +199,7 @@ export class SisController {
     const student = await this.repo.findStudentById(studentId);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
-    const updated = await this.repo.unlinkStudentGuardian(studentId, guardianId);
+    const updated = await this.repo.unlinkStudentGuardian(studentId, guardianId, req.user.tenantId);
     return { success: true, data: updated, correlationId: req.correlationId };
   }
 

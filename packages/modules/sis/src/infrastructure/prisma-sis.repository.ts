@@ -1,5 +1,6 @@
 import type { Branch, GradeRecord, Guardian, Invoice, LinkedGuardian, Student } from '@manara/domain';
 import type { SisRepositoryPort } from '../application/ports';
+import { buildGuardianTenantWhere, buildStudentTenantWhere, buildStudentGuardianTenantWhere } from './sis-tenant-scope';
 import type {
   ClinicVisit,
   CounselorNote,
@@ -149,11 +150,24 @@ export class PrismaSisRepository implements SisRepositoryPort {
   }
 
   async linkStudentGuardian(studentId: string, link: LinkedGuardian, tenantId: string): Promise<Student> {
-    const guardian = await this.prisma.guardian.findFirst({ where: { id: link.guardianId, tenantId }, select: { id: true } });
-    if (!guardian) throw new Error('Guardian not found in the active tenant.');
     await this.prisma.$transaction(async (tx: PrismaClientLike) => {
+      const student = await tx.student.findFirst({
+        where: buildStudentTenantWhere(studentId, tenantId),
+        select: { id: true },
+      });
+      if (!student) throw new Error('Student not found in the active tenant.');
+
+      const guardian = await tx.guardian.findFirst({
+        where: buildGuardianTenantWhere(link.guardianId, tenantId),
+        select: { id: true },
+      });
+      if (!guardian) throw new Error('Guardian not found in the active tenant.');
+
       if (link.isPrimary) {
-        await tx.studentGuardian.updateMany({ where: { studentId }, data: { isPrimary: false } });
+        await tx.studentGuardian.updateMany({
+          where: { studentId, student: { branch: { organization: { tenantId } } } },
+          data: { isPrimary: false },
+        });
       }
       await tx.studentGuardian.upsert({
         where: { studentId_guardianId: { studentId, guardianId: link.guardianId } },
@@ -176,8 +190,18 @@ export class PrismaSisRepository implements SisRepositoryPort {
     return updated;
   }
 
-  async unlinkStudentGuardian(studentId: string, guardianId: string): Promise<Student> {
-    await this.prisma.studentGuardian.deleteMany({ where: { studentId, guardianId } });
+  async unlinkStudentGuardian(studentId: string, guardianId: string, tenantId: string): Promise<Student> {
+    await this.prisma.$transaction(async (tx: PrismaClientLike) => {
+      const student = await tx.student.findFirst({
+        where: buildStudentTenantWhere(studentId, tenantId),
+        select: { id: true },
+      });
+      if (!student) throw new Error('Student not found in the active tenant.');
+
+      await tx.studentGuardian.deleteMany({
+        where: buildStudentGuardianTenantWhere(studentId, guardianId, tenantId),
+      });
+    });
     const updated = await this.findStudentById(studentId);
     if (!updated) throw new Error('Student not found.');
     return updated;
