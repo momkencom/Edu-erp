@@ -7,7 +7,7 @@ CREATE TABLE "WarehouseInventoryBalance" (
     "itemId" TEXT NOT NULL,
     "quantity" INTEGER NOT NULL DEFAULT 0,
     "averageUnitCost" DECIMAL(14,2) NOT NULL DEFAULT 0,
-    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "WarehouseInventoryBalance_pkey" PRIMARY KEY ("id")
 );
 
