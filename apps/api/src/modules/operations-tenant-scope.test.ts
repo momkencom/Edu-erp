@@ -30,6 +30,12 @@ test('active branch narrows inventory balances to one warehouse branch', () => {
   });
 });
 
+test('inventory balances fail closed when active branch is outside membership', () => {
+  assert.deepEqual(buildInventoryBalanceBranchScope(['branch-a'], 'branch-outsider'), {
+    warehouse: { branchId: { in: [] } },
+  });
+});
+
 test('inventory balances fail closed when membership has no branches', () => {
   assert.deepEqual(buildInventoryBalanceBranchScope([]), {
     warehouse: { branchId: { in: [] } },
