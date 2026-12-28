@@ -595,9 +595,9 @@ export class OperationsController {
   }
 
   @Get('procurement')
-  @RequirePermissions('procurement.read')
+  @RequirePermissions('procurement.view')
   async procurement(@Req() req: ScopedRequest) {
-    return { success: true, data: await this.prisma.purchaseOrder.findMany({ where: buildBranchWhere(req), include: { supplier: true, receipts: true } }), correlationId: req.correlationId };
+    return { success: true, data: await this.prisma.purchaseOrder.findMany({ where: buildBranchWhere(req), include: { supplier: true, lines: { include: { item: true } }, receipts: { include: { lines: true, warehouse: true } } } }), correlationId: req.correlationId };
   }
 
   @Get('facilities')

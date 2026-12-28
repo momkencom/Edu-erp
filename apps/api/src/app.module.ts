@@ -9,6 +9,7 @@ import { PrismaService } from './infrastructure/database/prisma.service';
 import { HealthController } from './health/health.controller';
 import { AuthController } from './modules/auth/auth.controller';
 import { InventoryController } from './modules/inventory.controller';
+import { ProcurementController } from './modules/procurement.controller';
 import { AuthService } from './modules/auth/auth.service';
 import { AdmissionsController } from './modules/admissions.controller';
 import { NotificationsController } from './modules/notifications.controller';
@@ -48,6 +49,7 @@ const jwtFallbackSecret = randomBytes(32).toString('hex');
     HrController,
     OperationsController,
     InventoryController,
+    ProcurementController,
     PlatformController,
   ],
   providers: [
