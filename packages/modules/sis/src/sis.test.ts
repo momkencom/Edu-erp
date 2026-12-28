@@ -395,7 +395,7 @@ test('SisUseCases executeTransfer, verifyVaccination, deleteStudentDocument, del
   await useCases.deleteCounselorNote('cns-del-1', INITIAL_STUDENTS[0].branchId);
   assert.equal((await repo.listCounselorNotes()).length, 0);
 
-  const overview = await useCases.getSisOverview();
+  const overview = await useCases.getSisOverview('all');
   assert.equal(overview.totalStudents, INITIAL_STUDENTS.length);
   assert.equal(overview.totalTransfers, 1);
   assert.equal(overview.vaccinationCompliancePercent, 100);

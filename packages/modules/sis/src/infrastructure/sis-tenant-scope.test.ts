@@ -166,8 +166,15 @@ test('branch-scoped SIS list queries fail closed when scope is missing', async (
   await repository.listBehaviorRecords();
   await repository.listTransfers();
 
-  for (const where of Object.values(captured)) {
-    assert.deepEqual(where.branchId, { in: [] });
+  for (const [name, where] of Object.entries(captured)) {
+    if (name === 'transfers') {
+      assert.deepEqual(where.OR, [
+        { fromBranchId: { in: [] } },
+        { toBranchId: { in: [] } },
+      ]);
+    } else {
+      assert.deepEqual(where.branchId, { in: [] });
+    }
   }
 });
 

@@ -419,10 +419,14 @@ export class PrismaSisRepository implements SisRepositoryPort {
   async listTransfers(studentId?: string, branchScope?: string | string[]): Promise<StudentTransferRecord[]> {
     const where: Record<string, unknown> = {};
     if (studentId) where.studentId = studentId;
-    if (Array.isArray(branchScope)) {
+    if (branchScope === 'all') {
+      // Explicit all-branch scope is reserved for trusted internal callers.
+    } else if (Array.isArray(branchScope)) {
       where.OR = [{ fromBranchId: { in: branchScope } }, { toBranchId: { in: branchScope } }];
-    } else if (branchScope && branchScope !== 'all') {
+    } else if (branchScope) {
       where.OR = [{ fromBranchId: branchScope }, { toBranchId: branchScope }];
+    } else {
+      where.OR = [{ fromBranchId: { in: [] } }, { toBranchId: { in: [] } }];
     }
     const rows = await this.prisma.studentTransfer.findMany({
       where,

@@ -37,7 +37,8 @@ export interface InMemorySisDataset {
 }
 
 function matchesBranch(branchId: string, branchScope?: string | string[]): boolean {
-  if (!branchScope || branchScope === 'all') return true;
+  if (branchScope === 'all') return true;
+  if (!branchScope) return false;
   if (Array.isArray(branchScope)) return branchScope.includes(branchId);
   return branchId === branchScope;
 }
