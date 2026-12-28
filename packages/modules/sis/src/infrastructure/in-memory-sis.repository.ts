@@ -46,8 +46,9 @@ function matchesBranch(branchId: string, branchScope?: string | string[]): boole
 export class InMemorySisRepository implements SisRepositoryPort {
   constructor(public readonly db: InMemorySisDataset) {}
 
-  async findStudentById(studentId: string): Promise<Student | null> {
-    return this.db.students.find((s) => s.id === studentId) ?? null;
+  async findStudentById(studentId: string, branchScope?: string | string[]): Promise<Student | null> {
+    if (!branchScope) return null;
+    return this.db.students.find((s) => s.id === studentId && matchesBranch(s.branchId, branchScope)) ?? null;
   }
 
   async listStudents(branchScope?: string | string[]): Promise<Student[]> {

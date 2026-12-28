@@ -92,10 +92,10 @@ export class SisController {
   @Get('students/:id/leaving-certificate')
   @RequirePermissions('students.read')
   async getLeavingCertificate(@Param('id') id: string, @Req() req: ScopedRequest) {
-    const student = await this.repo.findStudentById(id);
+    const student = await this.repo.findStudentById(id, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
-    const data = await this.useCases.getLeavingCertificate(id, req.user.displayName);
+    const data = await this.useCases.getLeavingCertificate(id, req.user.displayName, req.user.branchIds);
     return { success: true, data, correlationId: req.correlationId };
   }
 
@@ -367,7 +367,8 @@ export class SisController {
     const result = await this.useCases.updateClearance(
       { ...body, studentId, branchId: student.branchId },
       req.user.displayName,
-      req.user.sub
+      req.user.sub,
+      req.user.branchIds
     );
     return { success: true, data: result, correlationId: req.correlationId };
   }
@@ -437,7 +438,7 @@ export class SisController {
     assertBranchAccess(req, student.branchId);
     if (body.toBranchId) assertBranchAccess(req, body.toBranchId);
     try {
-      const created = await this.useCases.executeTransfer(body, req.user.displayName, req.user.sub);
+      const created = await this.useCases.executeTransfer(body, req.user.displayName, req.user.sub, req.user.branchIds);
       return { success: true, data: created, correlationId: req.correlationId };
     } catch (err) {
       throw new BadRequestException(err instanceof Error ? err.message : 'Invalid transfer request.');

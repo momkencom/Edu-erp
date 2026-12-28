@@ -192,3 +192,21 @@ test('explicit all scope remains the only unbounded SIS list scope', async () =>
   await repository.listHealthProfiles('all');
   assert.deepEqual(query, {});
 });
+
+
+test('Prisma student lookup requires a branch scope and applies it in the database query', async () => {
+  let query: Record<string, unknown> | undefined;
+  const repository = new PrismaSisRepository({
+    student: {
+      findFirst: async (args: { where: Record<string, unknown> }) => {
+        query = args.where;
+        return null;
+      },
+    },
+  } as never);
+
+  assert.equal(await repository.findStudentById('student-a'), null);
+  assert.equal(query, undefined);
+  await repository.findStudentById('student-a', ['branch-a', 'branch-b']);
+  assert.deepEqual(query, { id: 'student-a', branchId: { in: ['branch-a', 'branch-b'] } });
+});

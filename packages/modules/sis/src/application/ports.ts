@@ -11,7 +11,7 @@ import type {
 } from '../domain/entities';
 
 export interface SisRepositoryPort {
-  findStudentById(studentId: string): Promise<Student | null>;
+  findStudentById(studentId: string, branchScope?: string | string[]): Promise<Student | null>;
   listStudents(branchScope?: string | string[]): Promise<Student[]>;
   listGuardians(tenantId: string, branchIds?: string[]): Promise<Guardian[]>;
   createGuardian(input: Omit<Guardian, 'id'>, tenantId: string): Promise<Guardian>;

@@ -380,10 +380,12 @@ test('SisUseCases executeTransfer, verifyVaccination, deleteStudentDocument, del
       toSection: '10-C',
       reason: 'Guardian relocation',
     },
-    'Dr. Admin'
+    'Dr. Admin',
+    undefined,
+    'all'
   );
   assert.equal(transfer.toBranchId, INITIAL_BRANCHES[1].id);
-  const moved = await repo.findStudentById(INITIAL_STUDENTS[0].id);
+  const moved = await repo.findStudentById(INITIAL_STUDENTS[0].id, 'all');
   assert.equal(moved?.branchId, INITIAL_BRANCHES[1].id);
 
   const vac = await useCases.verifyVaccination('vac-1', true, INITIAL_STUDENTS[0].branchId);

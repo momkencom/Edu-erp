@@ -36,7 +36,7 @@ export class SisUseCases {
   ) {}
 
   async getStudent360(studentId: string, actorRole: SystemRole = 'super_admin', tenantId = 'default', branchIds?: string[]): Promise<Student360Bundle | null> {
-    const student = await this.repo.findStudentById(studentId);
+    const student = await this.repo.findStudentById(studentId, branchIds);
     if (!student) return null;
 
     const [
@@ -207,9 +207,10 @@ export class SisUseCases {
   async updateClearance(
     input: Omit<StudentClearance, 'id' | 'status'> & { signOff?: boolean },
     actorName: string,
-    actorUserId?: string
+    actorUserId?: string,
+    branchScope?: string | string[]
   ): Promise<{ clearance: StudentClearance; readiness: ReturnType<typeof computeClearanceReadiness> }> {
-    const student = await this.repo.findStudentById(input.studentId);
+    const student = await this.repo.findStudentById(input.studentId, branchScope);
     if (!student) throw new Error('Student not found.');
 
     const [invoices, documents] = await Promise.all([
@@ -330,9 +331,10 @@ export class SisUseCases {
   async executeTransfer(
     input: { studentId: string; toBranchId: string; toSection: string; reason: string; transferDate?: string },
     actorName: string,
-    actorUserId?: string
+    actorUserId?: string,
+    branchScope?: string | string[]
   ): Promise<StudentTransferRecord> {
-    const student = await this.repo.findStudentById(input.studentId);
+    const student = await this.repo.findStudentById(input.studentId, branchScope);
     if (!student) throw new Error('Student not found.');
 
     const validation = validateTransferRequest({
@@ -422,8 +424,8 @@ export class SisUseCases {
     });
   }
 
-  async getLeavingCertificate(studentId: string, issuedBy = 'Registrar Office'): Promise<LeavingCertificatePayload | null> {
-    const student = await this.repo.findStudentById(studentId);
+  async getLeavingCertificate(studentId: string, issuedBy = 'Registrar Office', branchScope?: string | string[]): Promise<LeavingCertificatePayload | null> {
+    const student = await this.repo.findStudentById(studentId, branchScope);
     if (!student) return null;
     const [branch, behaviorRecords, clearance, invoices] = await Promise.all([
       this.repo.findBranchById(student.branchId),
@@ -442,7 +444,7 @@ export class SisUseCases {
   }
 
   async verifyPickup(studentId: string, identifier: string, tenantId = 'default', branchIds?: string[]): Promise<PickupVerificationResult | null> {
-    const student = await this.repo.findStudentById(studentId);
+    const student = await this.repo.findStudentById(studentId, branchIds);
     if (!student) return null;
     const guardians = await this.repo.listGuardians(tenantId, branchIds);
     return verifyPickupAuthorization({ student, guardians, identifier });
