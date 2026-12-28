@@ -219,11 +219,18 @@ test('SisUseCases orchestrate Student 360 assembly, behavior logging, clinic vis
       notes: 'Cleared for next year',
       signOff: true,
     },
-    'Dr. Tariq Al-Mansoor'
+    'Dr. Tariq Al-Mansoor',
+    undefined,
+    INITIAL_STUDENTS[0].branchId
   );
   assert.equal(clrResult.clearance.status, 'cleared');
 
-  const bundle = await useCases.getStudent360(INITIAL_STUDENTS[0].id, 'super_admin');
+  const bundle = await useCases.getStudent360(
+    INITIAL_STUDENTS[0].id,
+    'super_admin',
+    'default',
+    [INITIAL_STUDENTS[0].branchId]
+  );
   assert.ok(bundle);
   assert.equal(bundle.behaviorSummary.netPoints, 15);
   assert.equal(bundle.clinicVisits.length, 1);
