@@ -50,7 +50,8 @@ export class InMemorySisRepository implements SisRepositoryPort {
   }
 
   async listStudents(branchScope?: string | string[]): Promise<Student[]> {
-    if (!branchScope || branchScope === 'all') return [...this.db.students];
+    if (branchScope === 'all') return [...this.db.students];
+    if (!branchScope) return [];
     if (Array.isArray(branchScope)) return this.db.students.filter((student) => branchScope.includes(student.branchId));
     return this.db.students.filter((student) => student.branchId === branchScope);
   }
