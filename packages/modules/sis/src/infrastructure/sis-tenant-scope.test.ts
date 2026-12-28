@@ -98,3 +98,41 @@ test('guardian unlink rejects a student from another tenant before deletion', as
   );
   assert.equal(deletions, 0);
 });
+
+
+test('student listing fails closed when branch scope is missing', async () => {
+  let query: Record<string, unknown> | undefined;
+  const repository = new PrismaSisRepository({
+    student: {
+      findMany: async (args: { where: Record<string, unknown> }) => {
+        query = args.where;
+        return [];
+      },
+    },
+  } as never);
+
+  await repository.listStudents();
+  assert.deepEqual(query, { branchId: { in: [] } });
+});
+
+test('in-memory student listing fails closed when branch scope is missing', async () => {
+  const { InMemorySisRepository } = await import('./in-memory-sis.repository');
+  const repository = new InMemorySisRepository({
+    branches: [],
+    students: [{ id: 'student-a', branchId: 'branch-a' } as never],
+    guardians: [],
+    behaviorRecords: [],
+    counselorNotes: [],
+    healthProfiles: [],
+    vaccinations: [],
+    clinicVisits: [],
+    documents: [],
+    clearances: [],
+    transfers: [],
+    grades: [],
+    invoices: [],
+  });
+
+  assert.deepEqual(await repository.listStudents(), []);
+  assert.equal((await repository.listStudents('all')).length, 1);
+});
