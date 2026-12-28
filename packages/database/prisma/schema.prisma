@@ -1299,17 +1299,19 @@ model Warehouse {
   id        String          @id @default(cuid())
   branchId  String
   branch    Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  code      String          @unique
+  code      String
   name      String
   movements StockMovement[]
   balances  WarehouseInventoryBalance[]
+
+  @@unique([branchId, code])
 }
 
 model InventoryItem {
   id             String          @id @default(cuid())
   organizationId String?
   organization   Organization?   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  sku            String          @unique
+  sku            String
   nameEn         String
   nameAr         String
   category       String
@@ -1320,7 +1322,7 @@ model InventoryItem {
   movements      StockMovement[]
   balances       WarehouseInventoryBalance[]
 
-  @@index([organizationId])
+  @@unique([organizationId, sku])
 }
 
 model StockMovement {
