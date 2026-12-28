@@ -56,14 +56,14 @@ export class SisUseCases {
     ] = await Promise.all([
       this.repo.listStudents(branchIds),
       this.repo.listGuardians(tenantId, branchIds),
-      this.repo.listBehaviorRecords(studentId),
-      this.repo.listCounselorNotes(studentId),
+      this.repo.listBehaviorRecords(studentId, branchIds),
+      this.repo.listCounselorNotes(studentId, branchIds),
       this.repo.getHealthProfile(studentId),
-      this.repo.listVaccinations(studentId),
-      this.repo.listClinicVisits(studentId),
-      this.repo.listStudentDocuments(studentId),
+      this.repo.listVaccinations(studentId, branchIds),
+      this.repo.listClinicVisits(studentId, branchIds),
+      this.repo.listStudentDocuments(studentId, branchIds),
       this.repo.getClearance(studentId),
-      this.repo.listTransfers(studentId),
+      this.repo.listTransfers(studentId, branchIds),
       this.repo.listGradesForStudent(studentId),
       this.repo.listInvoicesForStudent(studentId),
       this.repo.findBranchById(student.branchId),
@@ -215,7 +215,7 @@ export class SisUseCases {
 
     const [invoices, documents] = await Promise.all([
       this.repo.listInvoicesForStudent(input.studentId),
-      this.repo.listStudentDocuments(input.studentId),
+      this.repo.listStudentDocuments(input.studentId, branchScope),
     ]);
 
     const candidate: StudentClearance = {
@@ -429,7 +429,7 @@ export class SisUseCases {
     if (!student) return null;
     const [branch, behaviorRecords, clearance, invoices] = await Promise.all([
       this.repo.findBranchById(student.branchId),
-      this.repo.listBehaviorRecords(studentId),
+      this.repo.listBehaviorRecords(studentId, branchScope),
       this.repo.getClearance(studentId),
       this.repo.listInvoicesForStudent(studentId),
     ]);

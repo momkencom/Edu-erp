@@ -106,7 +106,7 @@ export class SisController {
     @Body() body: { identifier: string },
     @Req() req: ScopedRequest
   ) {
-    const student = await this.repo.findStudentById(id);
+    const student = await this.repo.findStudentById(id, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const data = await this.useCases.verifyPickup(id, body.identifier || '', req.user.tenantId, req.user.branchIds);
@@ -181,7 +181,7 @@ export class SisController {
     @Body() body: { guardianId: string; relationship: GuardianRelationship; isPrimary?: boolean; pickupAuthorized?: boolean },
     @Req() req: ScopedRequest
   ) {
-    const student = await this.repo.findStudentById(studentId);
+    const student = await this.repo.findStudentById(studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const updated = await this.repo.linkStudentGuardian(studentId, {
@@ -196,7 +196,7 @@ export class SisController {
   @Delete('students/:id/guardians/:guardianId')
   @RequirePermissions('students.write')
   async unlinkGuardian(@Param('id') studentId: string, @Param('guardianId') guardianId: string, @Req() req: ScopedRequest) {
-    const student = await this.repo.findStudentById(studentId);
+    const student = await this.repo.findStudentById(studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const updated = await this.repo.unlinkStudentGuardian(studentId, guardianId, req.user.tenantId);
@@ -217,7 +217,7 @@ export class SisController {
     @Body() body: Omit<StudentBehaviorRecord, 'id'>,
     @Req() req: ScopedRequest
   ) {
-    const student = await this.repo.findStudentById(body.studentId);
+    const student = await this.repo.findStudentById(body.studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const created = await this.useCases.recordBehavior({ ...body, branchId: student.branchId }, req.user.sub);
@@ -254,7 +254,7 @@ export class SisController {
     if (!canViewCounselorNotes(role)) {
       throw new ForbiddenException('Only authorized academic, counseling, or admin roles can record counselor notes.');
     }
-    const student = await this.repo.findStudentById(body.studentId);
+    const student = await this.repo.findStudentById(body.studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const created = await this.useCases.addCounselorNote(
@@ -292,7 +292,7 @@ export class SisController {
     @Body() body: Omit<StudentHealthProfile, 'id' | 'studentId' | 'branchId'>,
     @Req() req: ScopedRequest
   ) {
-    const student = await this.repo.findStudentById(studentId);
+    const student = await this.repo.findStudentById(studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const saved = await this.useCases.upsertHealthProfile({ ...body, studentId, branchId: student.branchId }, req.user.sub);
@@ -309,7 +309,7 @@ export class SisController {
   @Post('clinic-visits')
   @RequirePermissions('students.write')
   async logClinicVisit(@Body() body: Omit<ClinicVisit, 'id'>, @Req() req: ScopedRequest) {
-    const student = await this.repo.findStudentById(body.studentId);
+    const student = await this.repo.findStudentById(body.studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const created = await this.useCases.logClinicVisit({ ...body, branchId: student.branchId }, req.user.sub);
@@ -326,7 +326,7 @@ export class SisController {
   @Post('vaccinations')
   @RequirePermissions('students.write')
   async addVaccination(@Body() body: Omit<StudentVaccination, 'id'>, @Req() req: ScopedRequest) {
-    const student = await this.repo.findStudentById(body.studentId);
+    const student = await this.repo.findStudentById(body.studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const created = await this.useCases.addVaccination({ ...body, branchId: student.branchId }, req.user.sub);
@@ -361,7 +361,7 @@ export class SisController {
     @Body() body: Omit<StudentClearance, 'id' | 'status' | 'studentId' | 'branchId'> & { signOff?: boolean },
     @Req() req: ScopedRequest
   ) {
-    const student = await this.repo.findStudentById(studentId);
+    const student = await this.repo.findStudentById(studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const result = await this.useCases.updateClearance(
@@ -387,7 +387,7 @@ export class SisController {
     @Body() body: Omit<StudentDocumentRecord, 'id' | 'studentId' | 'branchId'>,
     @Req() req: ScopedRequest
   ) {
-    const student = await this.repo.findStudentById(studentId);
+    const student = await this.repo.findStudentById(studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     const created = await this.useCases.addStudentDocument({ ...body, studentId, branchId: student.branchId }, req.user.sub);
@@ -433,7 +433,7 @@ export class SisController {
     @Body() body: { studentId: string; toBranchId: string; toSection: string; reason: string; transferDate?: string },
     @Req() req: ScopedRequest
   ) {
-    const student = await this.repo.findStudentById(body.studentId);
+    const student = await this.repo.findStudentById(body.studentId, req.user.branchIds);
     if (!student) throw new NotFoundException('Student not found.');
     assertBranchAccess(req, student.branchId);
     if (body.toBranchId) assertBranchAccess(req, body.toBranchId);

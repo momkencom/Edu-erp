@@ -211,7 +211,7 @@ export class PrismaSisRepository implements SisRepositoryPort {
     await this.prisma.$transaction(async (tx: PrismaClientLike) => {
       const student = await tx.student.findFirst({
         where: buildStudentTenantWhere(studentId, tenantId),
-        select: { id: true },
+        select: { id: true, branchId: true },
       });
       if (!student) throw new Error('Student not found in the active tenant.');
       studentBranchId = String(student.branchId);
@@ -220,7 +220,7 @@ export class PrismaSisRepository implements SisRepositoryPort {
         where: buildStudentGuardianTenantWhere(studentId, guardianId, tenantId),
       });
     });
-    const updated = await this.findStudentById(studentId);
+    const updated = await this.findStudentById(studentId, studentBranchId);
     if (!updated) throw new Error('Student not found.');
     return updated;
   }
