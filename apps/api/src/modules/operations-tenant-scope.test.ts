@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildInventoryItemBranchScope,
+  buildInventoryBalanceBranchScope,
   buildLibraryBookBranchScope,
   buildTransportRouteBranchScope,
 } from './operations-tenant-scope';
@@ -18,15 +18,21 @@ test('active branch narrows library copies', () => {
   });
 });
 
-test('inventory item lookup is restricted through warehouse branch', () => {
-  assert.deepEqual(buildInventoryItemBranchScope(['branch-a']), {
-    movements: { some: { warehouse: { branchId: { in: ['branch-a'] } } } },
+test('inventory balances are restricted to membership branches', () => {
+  assert.deepEqual(buildInventoryBalanceBranchScope(['branch-a']), {
+    warehouse: { branchId: { in: ['branch-a'] } },
   });
 });
 
-test('active branch narrows inventory movement lookup', () => {
-  assert.deepEqual(buildInventoryItemBranchScope(['branch-a', 'branch-b'], 'branch-a'), {
-    movements: { some: { warehouse: { branchId: 'branch-a' } } },
+test('active branch narrows inventory balances to one warehouse branch', () => {
+  assert.deepEqual(buildInventoryBalanceBranchScope(['branch-a', 'branch-b'], 'branch-a'), {
+    warehouse: { branchId: 'branch-a' },
+  });
+});
+
+test('inventory balances fail closed when membership has no branches', () => {
+  assert.deepEqual(buildInventoryBalanceBranchScope([]), {
+    warehouse: { branchId: { in: [] } },
   });
 });
 

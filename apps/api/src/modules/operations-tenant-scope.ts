@@ -11,19 +11,8 @@ export function buildLibraryBookBranchScope(
   };
 }
 
-export function buildInventoryItemBranchScope(
-  branchIds: readonly string[],
-  activeBranchId?: string,
-) {
-  return {
-    movements: {
-      some: {
-        warehouse: {
-          branchId: activeBranchId ? activeBranchId : { in: [...branchIds] },
-        },
-      },
-    },
-  };
+export function buildInventoryBalanceBranchScope(branchIds: readonly string[], activeBranchId?: string) {
+  return { warehouse: { branchId: activeBranchId ? activeBranchId : { in: [...branchIds] } } };
 }
 
 export function buildPayrollLineBranchScope(

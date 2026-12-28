@@ -1301,6 +1301,7 @@ model Warehouse {
   code      String          @unique
   name      String
   movements StockMovement[]
+  balances  WarehouseInventoryBalance[]
 }
 
 model InventoryItem {
@@ -1314,6 +1315,7 @@ model InventoryItem {
   unitCost     Decimal         @default(0) @db.Decimal(14, 2)
   quantity     Int             @default(0)
   movements    StockMovement[]
+  balances     WarehouseInventoryBalance[]
 }
 
 model StockMovement {
@@ -1327,6 +1329,21 @@ model StockMovement {
   reference   String        @default("")
   createdAt   DateTime      @default(now())
 }
+
+model WarehouseInventoryBalance {
+  id              String        @id @default(cuid())
+  warehouseId     String
+  warehouse       Warehouse     @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  itemId          String
+  item            InventoryItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  quantity        Int           @default(0)
+  averageUnitCost Decimal       @default(0) @db.Decimal(14, 2)
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([warehouseId, itemId])
+  @@index([itemId])
+}
+
 
 model Supplier {
   id      String          @id @default(cuid())

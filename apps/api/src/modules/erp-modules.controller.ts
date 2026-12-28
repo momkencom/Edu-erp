@@ -7,7 +7,7 @@ import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { buildInvoicePaymentCompareAndSet } from './finance-payment-invariants';
 import { buildDocumentTenantScope } from './document-tenant-scope';
 import { buildStudentBranchScope } from './student-tenant-scope';
-import { buildInventoryItemBranchScope, buildLibraryBookBranchScope, buildPayrollLineBranchScope, buildAnnouncementBranchScope, buildMaintenanceBranchScope, buildTransportRouteBranchScope } from './operations-tenant-scope';
+import { buildInventoryBalanceBranchScope, buildLibraryBookBranchScope, buildPayrollLineBranchScope, buildAnnouncementBranchScope, buildMaintenanceBranchScope, buildTransportRouteBranchScope } from './operations-tenant-scope';
 
 type ScopedRequest = Request & { user: VerifiedRequestUser; activeBranchId?: string; correlationId?: string };
 
@@ -591,7 +591,7 @@ export class OperationsController {
   @Get('inventory')
   @RequirePermissions('inventory.read')
   async inventory(@Req() req: ScopedRequest) {
-    return { success: true, data: await this.prisma.inventoryItem.findMany({ where: buildInventoryItemBranchScope(req.user.branchIds, req.activeBranchId), orderBy: { sku: 'asc' } }), correlationId: req.correlationId };
+    return { success: true, data: await this.prisma.warehouseInventoryBalance.findMany({ where: buildInventoryBalanceBranchScope(req.user.branchIds, req.activeBranchId), include: { item: true, warehouse: true }, orderBy: [{ warehouse: { code: 'asc' } }, { item: { sku: 'asc' } }] }), correlationId: req.correlationId };
   }
 
   @Get('procurement')
