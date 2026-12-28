@@ -73,7 +73,14 @@ export class PrismaSisRepository implements SisRepositoryPort {
   }
 
   async listStudents(branchScope?: string | string[]): Promise<Student[]> {
-    const where = Array.isArray(branchScope) ? { branchId: { in: branchScope } } : branchScope && branchScope !== 'all' ? { branchId: branchScope } : {};
+    // Missing scope must never degrade into an unbounded tenant-wide query.
+    const where = branchScope === 'all'
+      ? {}
+      : Array.isArray(branchScope)
+        ? { branchId: { in: branchScope } }
+        : branchScope
+          ? { branchId: branchScope }
+          : { branchId: { in: [] } };
     const rows = await this.prisma.student.findMany({
       where,
       include: {
