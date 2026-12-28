@@ -12,10 +12,10 @@ export function buildLibraryBookBranchScope(
 }
 
 export function buildInventoryBalanceBranchScope(branchIds: readonly string[], activeBranchId?: string) {
-  const permittedBranchIds = activeBranchId
-    ? branchIds.includes(activeBranchId) ? [activeBranchId] : []
-    : [...branchIds];
-  return { warehouse: { branchId: { in: permittedBranchIds } } };
+  if (activeBranchId) {
+    return { warehouse: { branchId: branchIds.includes(activeBranchId) ? activeBranchId : { in: [] } } };
+  }
+  return { warehouse: { branchId: { in: [...branchIds] } } };
 }
 
 export function buildPayrollLineBranchScope(
