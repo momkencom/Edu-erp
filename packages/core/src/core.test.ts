@@ -16,6 +16,14 @@ import {
   sanitizeBatchExportCell,
 } from './index';
 import { createInitialCoreSnapshot } from './domain/seed-core';
+import { CORE_DEFAULT_ROLE_ACTION_GRANTS } from '@momken/shared';
+
+test('default role grants include tenant-scoped inventory access for branch administrators and accountants', () => {
+  const branchAdmin = CORE_DEFAULT_ROLE_ACTION_GRANTS.find((grant) => grant.role === 'branch_admin');
+  const accountant = CORE_DEFAULT_ROLE_ACTION_GRANTS.find((grant) => grant.role === 'accountant');
+  assert.deepEqual(branchAdmin?.permissions.inventory, ['view', 'create', 'update', 'approve', 'export']);
+  assert.deepEqual(accountant?.permissions.inventory, ['view', 'approve', 'export']);
+});
 
 test('sequence mask formatting and atomic yearly/monthly allocation', () => {
   const snap = createInitialCoreSnapshot();

@@ -216,7 +216,7 @@ async function main() {
     { groupKey: 'academics', code: 'exams', labelEn: 'Exams', labelAr: 'الاختبارات', icon: 'FileText', route: '/exams', requiredPermission: 'examinations.read', sortOrder: 7 },
     { groupKey: 'finance', code: 'finance', labelEn: 'Fees', labelAr: 'الرسوم', icon: 'Wallet', route: '/finance', requiredPermission: 'finance.read', sortOrder: 8 },
     { groupKey: 'operations', code: 'hr', labelEn: 'Staff', labelAr: 'الموظفون', icon: 'Users', route: '/hr', requiredPermission: 'hr.read', sortOrder: 9 },
-    { groupKey: 'operations', code: 'operations', labelEn: 'Services', labelAr: 'الخدمات', icon: 'Bus', route: '/operations', requiredPermission: 'inventory.read', sortOrder: 10 },
+    { groupKey: 'operations', code: 'operations', labelEn: 'Services', labelAr: 'الخدمات', icon: 'Bus', route: '/operations', requiredPermission: 'inventory.view', sortOrder: 10 },
     { groupKey: 'operations', code: 'communication', labelEn: 'Messages', labelAr: 'التواصل', icon: 'MessageSquare', route: '/communication', requiredPermission: null, sortOrder: 11 },
     { groupKey: 'portals', code: 'portals', labelEn: 'Portals', labelAr: 'البوابات', icon: 'ShieldCheck', route: '/portals', requiredPermission: null, sortOrder: 12 },
     { groupKey: 'portals', code: 'reports', labelEn: 'Reports', labelAr: 'التقارير', icon: 'BarChart3', route: '/reports', requiredPermission: null, sortOrder: 13 },

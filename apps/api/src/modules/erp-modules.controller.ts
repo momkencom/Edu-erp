@@ -589,7 +589,7 @@ export class OperationsController {
   }
 
   @Get('inventory')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.view')
   async inventory(@Req() req: ScopedRequest) {
     return { success: true, data: await this.prisma.warehouseInventoryBalance.findMany({ where: buildInventoryBalanceBranchScope(req.user.branchIds, req.activeBranchId), include: { item: true, warehouse: true }, orderBy: [{ warehouse: { code: 'asc' } }, { item: { sku: 'asc' } }] }), correlationId: req.correlationId };
   }

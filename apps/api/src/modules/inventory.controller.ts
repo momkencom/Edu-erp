@@ -40,7 +40,7 @@ export class InventoryController {
   }
 
   @Get('items')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.view')
   async items(@Req() req: InventoryRequest) {
     const organization = await this.tenantOrganization(req);
     const data = await this.prisma.inventoryItem.findMany({
@@ -129,7 +129,7 @@ export class InventoryController {
   }
 
   @Get('warehouses')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.view')
   async warehouses(@Req() req: InventoryRequest) {
     const data = await this.prisma.warehouse.findMany({
       where: { branchId: { in: this.permittedBranchIds(req) } },
@@ -166,7 +166,7 @@ export class InventoryController {
   }
 
   @Get('movements')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.view')
   async movements(@Query() query: Record<string, unknown>, @Req() req: InventoryRequest) {
     const page = Math.max(1, Number(query.page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 25));
@@ -191,7 +191,7 @@ export class InventoryController {
   }
 
   @Get('summary')
-  @RequirePermissions('inventory.read')
+  @RequirePermissions('inventory.view')
   async summary(@Req() req: InventoryRequest) {
     const balances = await this.prisma.warehouseInventoryBalance.findMany({
       where: { warehouse: { branchId: { in: this.permittedBranchIds(req) } } },
