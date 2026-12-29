@@ -1305,6 +1305,7 @@ model Warehouse {
   movements StockMovement[]
   balances  WarehouseInventoryBalance[]
   purchaseReceipts PurchaseReceipt[]
+  stocktakes StocktakeSession[]
 
   @@unique([branchId, code])
 }
@@ -1324,6 +1325,7 @@ model InventoryItem {
   movements      StockMovement[]
   balances       WarehouseInventoryBalance[]
   purchaseOrderLines PurchaseOrderLine[]
+  stocktakeLines StocktakeLine[]
 
   @@unique([organizationId, sku])
 }
@@ -1359,6 +1361,37 @@ model WarehouseInventoryBalance {
   @@index([itemId])
 }
 
+
+model StocktakeSession {
+  id              String          @id @default(cuid())
+  warehouseId     String
+  warehouse       Warehouse       @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  reference       String          @default("")
+  status          String          @default("draft")
+  createdByUserId String
+  approvedByUserId String?
+  submittedAt     DateTime?
+  approvedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  lines           StocktakeLine[]
+
+  @@index([warehouseId, status, createdAt])
+}
+
+model StocktakeLine {
+  id              String          @id @default(cuid())
+  sessionId       String
+  session         StocktakeSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  itemId          String
+  item            InventoryItem   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  systemQuantity Int
+  countedQuantity Int
+  variance        Int
+
+  @@unique([sessionId, itemId])
+  @@index([itemId])
+}
 
 model Supplier {
   id             String          @id @default(cuid())
