@@ -6,6 +6,7 @@ import { PrismaService } from '../infrastructure/database/prisma.service';
 import { BranchScopeGuard, JwtAuthGuard, PermissionsGuard, type VerifiedRequestUser } from '../common/guards/auth.guards';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { calculateInventoryBalance } from './inventory-invariants';
+import { allocateSupplierReturn } from './supplier-return-invariants';
 
 type ProcurementRequest = Request & { user: VerifiedRequestUser; activeBranchId?: string; correlationId?: string };
 
@@ -361,4 +362,133 @@ export class ProcurementController {
       throw error;
     }
   }
+
+  @Get('returns')
+  @RequirePermissions('procurement.view')
+  async supplierReturns(@Req() req: ProcurementRequest) {
+    const data = await this.prisma.supplierReturn.findMany({
+      where: { warehouse: { branchId: { in: this.permittedBranchIds(req) }, branch: { organization: { tenantId: req.user.tenantId } } } },
+      include: { receipt: { include: { order: { include: { supplier: true } } } }, warehouse: true, lines: { include: { receiptLine: { include: { orderLine: { include: { item: true } } } } } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { success: true, data, correlationId: req.correlationId };
+  }
+
+  @Post('returns')
+  @RequirePermissions('inventory.approve')
+  async createSupplierReturn(
+    @Body() body: { receiptId: string; lines: Array<{ receiptLineId: string; quantity: number }>; notes?: string; idempotencyKey?: string },
+    @Req() req: ProcurementRequest,
+  ) {
+    if (!body.receiptId || !Array.isArray(body.lines) || body.lines.length === 0) {
+      throw new BadRequestException('receiptId and at least one return line are required.');
+    }
+    const idempotencyKey = this.validateIdempotencyKey(body.idempotencyKey);
+    const seen = new Set<string>();
+    for (const line of body.lines) {
+      if (!line.receiptLineId || !Number.isInteger(line.quantity) || line.quantity <= 0 || seen.has(line.receiptLineId)) {
+        throw new BadRequestException('Each receipt line must appear once with a positive integer return quantity.');
+      }
+      seen.add(line.receiptLineId);
+    }
+    const receipt = await this.prisma.purchaseReceipt.findFirst({
+      where: {
+        id: body.receiptId,
+        warehouse: { branchId: { in: this.permittedBranchIds(req) }, branch: { organization: { tenantId: req.user.tenantId } } },
+      },
+      include: { warehouse: true, lines: { include: { orderLine: { include: { item: true } } } }, order: { include: { supplier: true } } },
+    });
+    if (!receipt || !receipt.warehouse) throw new NotFoundException('Purchase receipt not found in the permitted tenant branches.');
+    const lineById = new Map(receipt.lines.map((line) => [line.id, line]));
+    for (const requested of body.lines) {
+      const source = lineById.get(requested.receiptLineId);
+      if (!source) throw new BadRequestException('Return line does not belong to this receipt.');
+      try {
+        allocateSupplierReturn(source.quantity, source.returnedQuantity, requested.quantity);
+      } catch (error) {
+        throw new ConflictException(error instanceof Error ? error.message : 'Invalid supplier return quantity.');
+      }
+    }
+    const sameLines = (saved: Array<{ receiptLineId: string; quantity: number }>) =>
+      saved.length === body.lines.length && body.lines.every((line) =>
+        saved.some((prior) => prior.receiptLineId === line.receiptLineId && prior.quantity === line.quantity)
+      );
+    if (idempotencyKey) {
+      const prior = await this.prisma.supplierReturn.findUnique({
+        where: { idempotencyKey }, include: { lines: true, warehouse: true },
+      });
+      if (prior) {
+        if (prior.receiptId !== receipt.id || prior.warehouseId !== receipt.warehouseId || !sameLines(prior.lines)) {
+          throw new ConflictException('idempotencyKey was already used for a different supplier return.');
+        }
+        return { success: true, data: prior, replayed: true, correlationId: req.correlationId };
+      }
+    }
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.supplierReturn.create({
+          data: {
+            receiptId: receipt.id, warehouseId: receipt.warehouseId!, notes: body.notes?.trim().slice(0, 500) ?? '',
+            createdByUserId: req.user.sub, ...(idempotencyKey ? { idempotencyKey } : {}),
+          },
+        });
+        const returnedLines = [];
+        for (const requested of body.lines) {
+          const source = lineById.get(requested.receiptLineId)!;
+          const allocation = allocateSupplierReturn(source.quantity, source.returnedQuantity, requested.quantity);
+          const lineUpdate = await tx.purchaseReceiptLine.updateMany({
+            where: { id: source.id, returnedQuantity: source.returnedQuantity, quantity: { gte: allocation.returnedQuantity } },
+            data: { returnedQuantity: allocation.returnedQuantity },
+          });
+          if (lineUpdate.count !== 1) throw new ConflictException('Receipt returnable quantity changed concurrently.');
+          const balanceRef = await tx.warehouseInventoryBalance.upsert({
+            where: { warehouseId_itemId: { warehouseId: receipt.warehouseId!, itemId: source.orderLine.itemId } },
+            create: { warehouseId: receipt.warehouseId!, itemId: source.orderLine.itemId, quantity: 0, averageUnitCost: 0 },
+            update: {}, select: { id: true },
+          });
+          const current = await tx.warehouseInventoryBalance.findUniqueOrThrow({ where: { id: balanceRef.id } });
+          const next = calculateInventoryBalance(
+            { quantity: current.quantity, averageUnitCost: Number(current.averageUnitCost) },
+            { kind: 'issue', quantity: requested.quantity },
+          );
+          const balanceUpdate = await tx.warehouseInventoryBalance.updateMany({
+            where: { id: current.id, quantity: current.quantity, updatedAt: current.updatedAt },
+            data: { quantity: next.quantity, averageUnitCost: next.averageUnitCost },
+          });
+          if (balanceUpdate.count !== 1) throw new ConflictException('Warehouse balance changed concurrently. Retry the supplier return.');
+          const returnLine = await tx.supplierReturnLine.create({
+            data: { supplierReturnId: created.id, receiptLineId: source.id, quantity: requested.quantity, unitCost: source.unitCost },
+          });
+          await tx.stockMovement.create({
+            data: {
+              warehouseId: receipt.warehouseId!, itemId: source.orderLine.itemId, kind: 'supplier_return',
+              quantity: requested.quantity, unitCost: source.unitCost, reference: created.id,
+              idempotencyKey: created.id + ':' + source.id,
+            },
+          });
+          returnedLines.push(returnLine);
+        }
+        await tx.auditLog.create({ data: {
+          actorUserId: req.user.sub, branchId: receipt.warehouse!.branchId,
+          action: 'CREATE_SUPPLIER_RETURN', module: 'procurement',
+          entityType: 'SupplierReturn', entityId: created.id, correlationId: req.correlationId,
+          afterJson: { receiptId: receipt.id, supplierId: receipt.order.supplierId, lines: body.lines },
+        } });
+        return tx.supplierReturn.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { receipt: { include: { order: { include: { supplier: true } } } }, warehouse: true, lines: { include: { receiptLine: { include: { orderLine: { include: { item: true } } } } } } },
+        });
+      });
+      return { success: true, data: result, correlationId: req.correlationId };
+    } catch (error) {
+      if (idempotencyKey && typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        const existing = await this.prisma.supplierReturn.findUnique({ where: { idempotencyKey }, include: { lines: true, warehouse: true } });
+        if (existing && existing.receiptId === receipt.id && existing.warehouseId === receipt.warehouseId && sameLines(existing.lines)) {
+          return { success: true, data: existing, replayed: true, correlationId: req.correlationId };
+        }
+      }
+      throw error;
+    }
+  }
+
 }

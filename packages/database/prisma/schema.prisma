@@ -1305,6 +1305,7 @@ model Warehouse {
   movements StockMovement[]
   balances  WarehouseInventoryBalance[]
   purchaseReceipts PurchaseReceipt[]
+  supplierReturns SupplierReturn[]
   stocktakes StocktakeSession[]
 
   @@unique([branchId, code])
@@ -1448,6 +1449,7 @@ model PurchaseReceipt {
   receivedAt     DateTime              @default(now())
   notes          String                @default("")
   lines          PurchaseReceiptLine[]
+  supplierReturns SupplierReturn[]
 
   @@index([orderId, receivedAt])
 }
@@ -1458,11 +1460,41 @@ model PurchaseReceiptLine {
   receipt     PurchaseReceipt   @relation(fields: [receiptId], references: [id], onDelete: Cascade)
   orderLineId String
   orderLine   PurchaseOrderLine @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
-  quantity    Int
-  unitCost    Decimal           @db.Decimal(14, 2)
+  quantity         Int
+  returnedQuantity Int               @default(0)
+  unitCost          Decimal           @db.Decimal(14, 2)
+  supplierReturnLines SupplierReturnLine[]
 
   @@unique([receiptId, orderLineId])
   @@index([orderLineId])
+}
+
+model SupplierReturn {
+  id             String              @id @default(cuid())
+  receiptId      String
+  receipt        PurchaseReceipt     @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  warehouseId    String
+  warehouse      Warehouse           @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  idempotencyKey String?             @unique
+  notes          String              @default("")
+  createdByUserId String
+  createdAt      DateTime            @default(now())
+  lines          SupplierReturnLine[]
+
+  @@index([receiptId, createdAt])
+}
+
+model SupplierReturnLine {
+  id                 String             @id @default(cuid())
+  supplierReturnId   String
+  supplierReturn     SupplierReturn     @relation(fields: [supplierReturnId], references: [id], onDelete: Cascade)
+  receiptLineId      String
+  receiptLine        PurchaseReceiptLine @relation(fields: [receiptLineId], references: [id], onDelete: Restrict)
+  quantity           Int
+  unitCost           Decimal            @db.Decimal(14, 2)
+
+  @@unique([supplierReturnId, receiptLineId])
+  @@index([receiptLineId])
 }
 
 model Facility {
