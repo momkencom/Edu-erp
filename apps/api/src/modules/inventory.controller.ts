@@ -5,6 +5,7 @@ import { PrismaService } from '../infrastructure/database/prisma.service';
 import { BranchScopeGuard, JwtAuthGuard, PermissionsGuard, type VerifiedRequestUser } from '../common/guards/auth.guards';
 import { RequirePermissions } from '../common/decorators/permissions.decorator';
 import { calculateInventoryBalance } from './inventory-invariants';
+import { calculateInventoryValuation, calculateReplenishmentProposal } from './inventory-reporting-invariants';
 
 type InventoryRequest = Request & { user: VerifiedRequestUser; activeBranchId?: string; correlationId?: string };
 type MovementKind = 'receipt' | 'issue' | 'adjustment_in' | 'adjustment_out';
@@ -306,6 +307,63 @@ export class InventoryController {
       }
       throw error;
     }
+  }
+
+
+  @Get('valuation')
+  @RequirePermissions('inventory.view')
+  async valuation(@Req() req: InventoryRequest) {
+    const organization = await this.tenantOrganization(req);
+    const balances = await this.prisma.warehouseInventoryBalance.findMany({
+      where: {
+        warehouse: { branchId: { in: this.permittedBranchIds(req) }, branch: { organization: { tenantId: req.user.tenantId } } },
+        item: { organizationId: organization.id },
+      },
+      include: { item: true, warehouse: { include: { branch: true } } },
+      orderBy: [{ warehouse: { code: 'asc' } }, { item: { sku: 'asc' } }],
+    });
+    const valuation = calculateInventoryValuation(balances.map((balance) => ({
+      warehouseId: balance.warehouseId,
+      warehouseCode: balance.warehouse.code,
+      branchId: balance.warehouse.branchId,
+      branchCode: balance.warehouse.branch.code,
+      itemId: balance.itemId,
+      sku: balance.item.sku,
+      itemNameEn: balance.item.nameEn,
+      quantity: balance.quantity,
+      averageUnitCost: Number(balance.averageUnitCost),
+    })));
+    return { success: true, data: valuation, correlationId: req.correlationId };
+  }
+
+  @Get('replenishment/proposals')
+  @RequirePermissions('inventory.view')
+  async replenishmentProposals(@Req() req: InventoryRequest) {
+    const organization = await this.tenantOrganization(req);
+    const balances = await this.prisma.warehouseInventoryBalance.findMany({
+      where: {
+        warehouse: { branchId: { in: this.permittedBranchIds(req) }, branch: { organization: { tenantId: req.user.tenantId } } },
+        item: { organizationId: organization.id },
+      },
+      include: { item: true, warehouse: { include: { branch: true } } },
+      orderBy: [{ warehouse: { code: 'asc' } }, { item: { sku: 'asc' } }],
+    });
+    const proposals = balances
+      .map((balance) => {
+        const proposal = calculateReplenishmentProposal(balance.quantity, balance.item.reorderLevel);
+        return proposal ? {
+          warehouseId: balance.warehouseId,
+          warehouseCode: balance.warehouse.code,
+          branchId: balance.warehouse.branchId,
+          branchCode: balance.warehouse.branch.code,
+          itemId: balance.itemId,
+          sku: balance.item.sku,
+          itemNameEn: balance.item.nameEn,
+          ...proposal,
+        } : null;
+      })
+      .filter((proposal) => proposal !== null);
+    return { success: true, data: proposals, meta: { totalItems: proposals.length }, correlationId: req.correlationId };
   }
 
   @Post('transfers')
