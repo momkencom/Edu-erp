@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateInventoryValuation, calculateReplenishmentProposal } from './inventory-reporting-invariants';
 
-const line = (overrides: Partial<Parameters<typeof calculateInventoryValuation>[0][number]> = {}) => ({
+const line = (overrides: Partial<Parameters<typeof calculateInventoryValuation>[0][number] & { inventoryValue: number }> = {}) => ({
   warehouseId: 'wh-1', warehouseCode: 'MAIN', branchId: 'br-1', branchCode: 'HQ',
   itemId: 'item-1', sku: 'PEN-01', itemNameEn: 'Pen', quantity: 4, averageUnitCost: 2.5, ...overrides,
 });
