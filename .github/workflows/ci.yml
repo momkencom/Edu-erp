@@ -48,8 +48,10 @@ jobs:
           POSTGRES_PASSWORD: ci-password
       - name: Validate backup scripts
         run: bash -n infrastructure/backups/backup.sh infrastructure/backups/restore.sh infrastructure/backups/verify-backup.sh
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+      - name: Install dependencies from the committed lockfile
+        run: pnpm install --frozen-lockfile
+      - name: Validate pnpm workspace package graph
+        run: pnpm -r list --depth -1
       - name: Generate and build Prisma database package
         run: pnpm --filter @manara/database db:generate && pnpm --filter @manara/database build
       - name: Validate Prisma schema
